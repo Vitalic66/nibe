@@ -24,6 +24,7 @@
 // Globale Variablen für die MQTT-Nachricht
 volatile unsigned int input_byte = 0;
 volatile int taste_empfangen = 0;
+volatile int mqtt_connected = 1;
 
 // --- Paho MQTT Callback für empfangene Nachrichten ---
 int messageArrived(void *context, char *topicName, int topicLen, MQTTClient_message *message) {
@@ -39,7 +40,9 @@ int messageArrived(void *context, char *topicName, int topicLen, MQTTClient_mess
 }
 
 void connectionLost(void *context, char *cause) {
-    printf("Verbindung verloren, Ursache: %s\n", cause);
+    printf("MQTT-Verbindung verloren, Ursache: %s\n",
+           cause ? cause : "unbekannt");
+    mqtt_connected = 0;
 }
 
 // --- UART-Initialisierung für RX (8N1) ---  von alten versionen
@@ -355,10 +358,35 @@ int main() {
 
     // Endlosschleife: Permanent auf MQTT-Nachrichten warten und den Übertragungsprozess starten
     while (1) {
-        // Warte auf eine neue MQTT-Nachricht
-        printf("Warte auf MQTT-Nachricht mit der Taste (z.B. plus=1, minus=2, ...)...\n");
+        printf("Warte auf MQTT-Nachricht mit der Taste ...\n");
+    
         while (!taste_empfangen) {
-            usleep(100000);  // 100 ms warten
+    
+            if (!mqtt_connected) {
+                printf("Versuche MQTT-Reconnect...\n");
+    
+                rc = MQTTClient_connect(client, &conn_opts);
+    
+                if (rc == MQTTCLIENT_SUCCESS) {
+                    printf("MQTT wieder verbunden.\n");
+    
+                    rc = MQTTClient_subscribe(client, TOPIC, QOS);
+    
+                    if (rc == MQTTCLIENT_SUCCESS) {
+                        printf("Topic %s erneut abonniert.\n", TOPIC);
+                        mqtt_connected = 1;
+                    } else {
+                        printf("MQTT Subscribe fehlgeschlagen, RC: %d\n", rc);
+                        MQTTClient_disconnect(client, 1000);
+                    }
+                } else {
+                    printf("MQTT Reconnect fehlgeschlagen, RC: %d\n", rc);
+                }
+    
+                sleep(5);
+            }
+    
+            usleep(100000);
         }
         // Sobald eine Nachricht empfangen wurde, wird input_byte im Callback gesetzt.
         unsigned int key = input_byte;
