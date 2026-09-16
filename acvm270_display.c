@@ -5,6 +5,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <time.h>
 
 #include <ftdi.h>
 #include "MQTTClient.h"
@@ -17,6 +18,35 @@
 
 // Global MQTT client handle
 MQTTClient client;
+MQTTClient_connectOptions conn_opts = MQTTClient_connectOptions_initializer;
+time_t last_mqtt_reconnect = 0;
+
+int ensure_mqtt_connected(void) {
+    if (MQTTClient_isConnected(client)) {
+        return 1;
+    }
+
+    time_t now = time(NULL);
+
+    // Höchstens alle 5 Sekunden einen Reconnect versuchen
+    if (now - last_mqtt_reconnect < 5) {
+        return 0;
+    }
+
+    last_mqtt_reconnect = now;
+
+    printf("MQTT nicht verbunden - versuche Reconnect...\n");
+
+    int rc = MQTTClient_connect(client, &conn_opts);
+
+    if (rc == MQTTCLIENT_SUCCESS) {
+        printf("MQTT wieder verbunden.\n");
+        return 1;
+    }
+
+    printf("MQTT Reconnect fehlgeschlagen, RC: %d\n", rc);
+    return 0;
+}
 
 /* Publiziert eine MQTT-Nachricht an das angegebene Topic */
 void publish_mqtt(const char* topic, const char* message) {
@@ -26,6 +56,10 @@ void publish_mqtt(const char* topic, const char* message) {
         return;
     }
     */
+    if (!ensure_mqtt_connected()) {
+    return;
+    }
+    
     MQTTClient_message pubmsg = MQTTClient_message_initializer;
     MQTTClient_deliveryToken token;
     pubmsg.payload = (void*)message;
@@ -37,8 +71,8 @@ void publish_mqtt(const char* topic, const char* message) {
         printf("Failed to publish message, return code %d\n", rc);
     } else {
         printf("Published '%s' to topic '%s'\n", message, topic);
+        MQTTClient_waitForCompletion(client, token, TIMEOUT);
     }
-    MQTTClient_waitForCompletion(client, token, TIMEOUT);
 }
 
 /* Bestimmt anhand des Identifiers das Subtopic, wandelt die Payload in einen ASCII-String um und publiziert */
@@ -288,7 +322,6 @@ int main(void) {
 
     MQTTClient_create(&client, MQTT_ADDRESS, CLIENTID,
                       MQTTCLIENT_PERSISTENCE_NONE, NULL);
-    MQTTClient_connectOptions conn_opts = MQTTClient_connectOptions_initializer;
     conn_opts.keepAliveInterval = 20;
     conn_opts.cleansession = 1;
 
