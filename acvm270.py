@@ -14,6 +14,20 @@ mqtt_client = mqtt.Client()
 mqtt_client.reconnect_delay_set(min_delay=1, max_delay=60)
 mqtt_client.username_pw_set(username="", password="")
 mqtt_client.will_set("nibe/status", "offline", retain=True)
+
+def on_connect(client, userdata, flags, rc):
+    if rc == 0:
+        print("MQTT verbunden")
+        client.publish("nibe/status", "online", retain=True)
+    else:
+        print(f"MQTT Verbindung fehlgeschlagen, rc={rc}")
+
+def on_disconnect(client, userdata, rc):
+    print(f"MQTT Verbindung verloren, rc={rc} - automatischer Reconnect läuft")
+
+mqtt_client.on_connect = on_connect
+mqtt_client.on_disconnect = on_disconnect
+
 mqtt_client.connect("192.168.178.92", 1883, 60)
 
 def publish_mqtt(topic, message):
