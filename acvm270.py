@@ -6,7 +6,9 @@ from struct import unpack, pack
 
 # Setup logger
 #logging.basicConfig(level=logging.WARNING)
-#logging.basicConfig(level=logging.WARNING, filename='/tmp/nibe_debug.log', filemode='w', format='%(asctime)s - %(levelname)s - %(message)s')
+##logging.disable(logging.CRITICAL)   # alles weg
+
+#logging.basicConfig(level=logging.WARNING, filename='nibe_debug.log', filemode='w', format='%(asctime)s - %(levelname)s - %(message)s')
 #logger = logging.getLogger('NIBE')
 
 # MQTT setup
@@ -701,6 +703,7 @@ def run():
                 time.sleep(1)
     #except KeyboardInterrupt:
         #logger.info("Script interrupted, shutting down...")
+        #pass
     finally:
         # Publish availability as "offline" when the script is stopped
         publish_availability("offline")
