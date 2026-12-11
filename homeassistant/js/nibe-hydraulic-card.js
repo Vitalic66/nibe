@@ -204,11 +204,32 @@ class NibeHydraulicCard extends HTMLElement {
       { index: 2, circuit: "buffer", reverse: true, color: "#ffaaaa" },
       { index: 1, circuit: "buffer", reverse: false, color: "#aaddff" },
 
-      // Kamin - Pufferspeicher
+	  // Kamin - Pufferspeicher
 
-      { index: 65, circuit: "fireplace", reverse: true, color: "#ffaaaa" },
-      { index: 0, circuit: "fireplace", reverse: false, color: "#aaddff" },
-      { index: 19, circuit: "fireplace", reverse: false, color: "#aaddff" },
+	  // Vorlauf: Kamin -> Puffer
+	  {
+	    index: 61,
+	    circuit: "fireplace",
+	    reverse: true,
+	    color: "#ffaaaa"
+	  },
+
+	  // Rücklauf: Puffer -> Kamin
+	  {
+	    index: 0,
+	    circuit: "fireplace",
+	    reverse: false,
+	    color: "#aaddff",
+	    d: "M 678 532.5 L 678 65.5 L 725 65.5"
+	  },
+
+	  // Rücklauf: waagerechtes Stück am Puffer
+	  {
+	    index: 16,
+	    circuit: "fireplace",
+	    reverse: false,
+	    color: "#aaddff"
+	  },
 	  
 
       // Kältemittelkreislauf - Heißgas
@@ -504,11 +525,18 @@ class NibeHydraulicCard extends HTMLElement {
 
       container.replaceChildren(this._svg);
 	  
+	  // Ursprüngliche SVG-Pfadindizes speichern
+
+	  this._svg.querySelectorAll("path").forEach((path, index) => {
+	    path.setAttribute("data-original-index", index);
+	  });
+	  
 	  this._buildFlows();
 	  this._buildSensors();	  
 	  this._buildIcons();
 	  this._buildPumps();
 	  this._buildFan();
+	  this._buildFire();
 	  
 	  if (this._debug) {
 		this._buildDebug();
@@ -641,7 +669,7 @@ class NibeHydraulicCard extends HTMLElement {
         index: 13,
         x: 376.9,
         y: 314.9,
-        offsetX: 1.6,
+        offsetX: 1.9,
         offsetY: 0,
 		scale: 1.2,
         direction: "ccw",
@@ -653,7 +681,7 @@ class NibeHydraulicCard extends HTMLElement {
         index: 36,
         x: 512.9,
         y: 463.41,
-        offsetX: 1.6,
+        offsetX: 1.9,
         offsetY: 0,
 		scale: 1.2,
         direction: "ccw",
@@ -665,7 +693,7 @@ class NibeHydraulicCard extends HTMLElement {
         index: 60,
         x: 722.9,
         y: 99.9,
-        offsetX: 1.6,
+        offsetX: 1.9,
         offsetY: 0,
 		scale: 1.2,
         direction: "ccw",
@@ -989,9 +1017,193 @@ class NibeHydraulicCard extends HTMLElement {
     fan.running = active;
 
   }
+  
+  
+  _buildFire() {
 
+    const ns = "http://www.w3.org/2000/svg";
 
+    // Originales Kaminsymbol
 
+    const fireplace = this._svg.querySelectorAll("image")[7];
+
+    if (!fireplace) {
+      console.warn("NIBE FIRE: Fireplace not found");
+      return;
+    }
+
+    // Position und Größe der Flamme
+
+    const x = 625;
+    const y = 105;
+    const scale = 1.2;
+
+    // Animationsgruppe
+
+    const fire = document.createElementNS(ns, "g");
+
+    fire.setAttribute(
+      "transform",
+      `translate(${x},${y}) scale(${scale})`
+    );
+
+    fire.style.display = "none";
+    fire.style.pointerEvents = "none";
+
+    fire.innerHTML = `
+
+      <!-- Äußere Flamme -->
+
+      <path
+        fill="#ff6600"
+        d="M 0 20
+           C -22 20 -25 0 -12 -15
+           Q -14 0 -5 -5
+           Q -12 -20 2 -30
+           Q -1 -10 10 -5
+           Q 16 -12 15 -18
+           C 30 3 22 20 0 20 Z">
+
+        <animate
+          attributeName="d"
+          dur="0.8s"
+          repeatCount="indefinite"
+          values="
+            M 0 20
+            C -22 20 -25 0 -12 -15
+            Q -14 0 -5 -5
+            Q -12 -20 2 -30
+            Q -1 -10 10 -5
+            Q 16 -12 15 -18
+            C 30 3 22 20 0 20 Z;
+
+            M 0 20
+            C -22 20 -20 0 -17 -20
+            Q -10 0 -5 -7
+            Q -8 -20 7 -33
+            Q 1 -10 10 -3
+            Q 18 -8 19 -15
+            C 28 3 22 20 0 20 Z;
+
+            M 0 20
+            C -22 20 -25 0 -12 -15
+            Q -14 0 -5 -5
+            Q -12 -20 2 -30
+            Q -1 -10 10 -5
+            Q 16 -12 15 -18
+            C 30 3 22 20 0 20 Z
+          "
+        />
+
+      </path>
+
+      <!-- Innere Flamme -->
+
+      <g>
+
+        <path
+          fill="#ffcc00"
+          d="M 0 18
+             C -14 18 -15 5 -7 -5
+             Q -5 5 0 -2
+             Q -4 -12 5 -17
+             Q 3 -5 10 2
+             C 17 13 10 18 0 18 Z"
+        />
+
+        <animateTransform
+          attributeName="transform"
+          type="translate"
+          values="0 0;1 -3;-1 1;0 0"
+          dur="0.55s"
+          repeatCount="indefinite"
+        />
+
+      </g>
+
+      <!-- Heller Flammenkern -->
+
+      <ellipse
+        cx="0"
+        cy="13"
+        rx="6"
+        ry="5"
+        fill="#fff3a0">
+
+        <animate
+          attributeName="opacity"
+          values="0.7;1;0.8;0.7"
+          dur="0.4s"
+          repeatCount="indefinite"
+        />
+
+      </ellipse>
+
+    `;
+
+	// Brennkammer dauerhaft ausfüllen
+
+	const chamber = document.createElementNS(ns, "path");
+
+	chamber.setAttribute(
+	  "d",
+	  // mit rauchgasabgang
+	  //"M 589 134 V 91 A 36 36 0 0 1 661 91 V 134 Z"
+	  //geschlossen, oben zu schmal
+	  //"M 589 134 V 91 C 589 65 600 58 625 58 C 650 58 661 65 661 91 V 134 Z"
+	  "M 589 134 V 91 C 589 63 600 55 625 55 C 650 55 661 63 661 91 V 134 Z"
+	);
+
+	chamber.setAttribute("fill", "#292929");
+
+	chamber.style.pointerEvents = "none";
+
+	// Brennkammer über dem Originalbild einfügen
+
+	fireplace.after(chamber);
+
+	// Animierte Flamme über der Brennkammer einfügen
+
+	chamber.after(fire);
+
+    this._fireElement = {
+      element: fire,
+      running: false
+    };
+
+    console.info("NIBE FIRE: Animation initialized");
+
+  }
+  
+  
+  _updateFire() {
+
+    if (!this._hass || !this._fireElement) {
+      return;
+    }
+
+    const temperature = Number(
+      this._hass.states[
+        "sensor.wohnzimmer_kamin_monitor_ofenrohr_temperatur"
+      ]?.state
+    );
+
+    const active =
+      Number.isFinite(temperature) &&
+      temperature > 50;
+
+    const fire = this._fireElement;
+
+    if (active === fire.running) {
+      return;
+    }
+
+    fire.element.style.display =
+      active ? "" : "none";
+
+    fire.running = active;
+
+  }
 
 
   _buildDebug() {
@@ -1150,6 +1362,7 @@ class NibeHydraulicCard extends HTMLElement {
 			r: path.getAttribute("r"),
 			rx: path.getAttribute("rx"),
 			ry: path.getAttribute("ry"),
+		  originalIndex: path.getAttribute("data-original-index"),
           index: index,
           d: path.getAttribute("d"),
           stroke: path.getAttribute("stroke"),
@@ -1711,6 +1924,7 @@ class NibeHydraulicCard extends HTMLElement {
 	this._updateFlows();
 	this._updatePumps();
 	this._updateFan();
+	this._updateFire();
 
   }
 
